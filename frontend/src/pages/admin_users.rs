@@ -1,6 +1,6 @@
 use crate::api::{
-    api_create_user, api_delete_user, api_list_audit_logs, api_list_users, api_reset_password,
-    api_update_user,
+    api_create_user, api_delete_user, api_list_audit_logs, api_list_employees, api_list_users,
+    api_provision_employee, api_reset_password, api_sync_employees, api_update_user,
 };
 use crate::components::ui::badge::{Badge, BadgeVariant};
 use crate::components::ui::button::{Button, ButtonSize, ButtonVariant};
@@ -11,7 +11,8 @@ use crate::components::ui::input::{Input, Label};
 use crate::state::AppState;
 use leptos::prelude::*;
 use shared::models::{
-    AuditLogDto, CreateUserRequest, ResetPasswordRequest, UpdateUserRequest, UserDto, UserRole,
+    AuditLogDto, CreateUserRequest, ResetPasswordRequest, SyncedEmployeeDto, UpdateUserRequest,
+    UserDto, UserRole,
 };
 use uuid::Uuid;
 
@@ -19,6 +20,9 @@ use uuid::Uuid;
 pub fn AdminUsersPage() -> impl IntoView {
     let state = expect_context::<AppState>();
     let users = RwSignal::new(Vec::<UserDto>::new());
+    let employees = RwSignal::new(Vec::<SyncedEmployeeDto>::new());
+    let emp_search = RwSignal::new(String::new());
+    let syncing = RwSignal::new(false);
     let logs = RwSignal::new(Vec::<AuditLogDto>::new());
     let active_tab = RwSignal::new("users".to_string());
 
@@ -48,6 +52,9 @@ pub fn AdminUsersPage() -> impl IntoView {
             match api_list_users(&token).await {
                 Ok(list) => users.set(list),
                 Err(e) => state.notify(e, true),
+            }
+            if let Ok(emp_list) = api_list_employees(&token).await {
+                employees.set(emp_list);
             }
             if let Ok(l) = api_list_audit_logs(&token).await {
                 logs.set(l);
@@ -200,6 +207,14 @@ pub fn AdminUsersPage() -> impl IntoView {
                 </button>
                 <button
                     type="button"
+                    class=move || if active_tab.get() == "employees" { "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-primary text-primary-foreground cursor-pointer" } else { "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs bg-card border cursor-pointer" }
+                    on:click=move |_| active_tab.set("employees".to_string())
+                >
+                    <IconUsers class="w-3.5 h-3.5" />
+                    <span>"Pegawai Geulis (bpomBandung)"</span>
+                </button>
+                <button
+                    type="button"
                     class=move || if active_tab.get() == "logs" { "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-primary text-primary-foreground cursor-pointer" } else { "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs bg-card border cursor-pointer" }
                     on:click=move |_| active_tab.set("logs".to_string())
                 >
@@ -267,6 +282,148 @@ pub fn AdminUsersPage() -> impl IntoView {
                         }
                     />
                 </div>
+            </Show>
+
+            <Show when=move || active_tab.get() == "employees">
+                <Card class="p-4 space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <div class="w-full sm:w-72">
+                            <Input value=emp_search placeholder="Cari nama, NIP, atau unit kerja..." />
+                        </div>
+                        <Button
+                            size=ButtonSize::Sm
+                            disabled=Signal::derive(move || syncing.get())
+                            on_click=Callback::new(move |_| {
+                                let Some(token) = state.token.get_untracked() else {
+                                    return;
+                                };
+                                syncing.set(true);
+                                wasm_bindgen_futures::spawn_local(async move {
+                                    match api_sync_employees(&token).await {
+                                        Ok(sum) => {
+                                            state.notify(
+                                                format!(
+                                                    "Sinkronisasi selesai: {} pegawai diambil, {} tersimpan, {} akun diperbarui",
+                                                    sum.total_fetched, sum.synced_employees, sum.updated_users
+                                                ),
+                                                false,
+                                            );
+                                            load();
+                                        }
+                                        Err(e) => state.notify(e, true),
+                                    }
+                                    syncing.set(false);
+                                });
+                            })
+                        >
+                            <span>{move || if syncing.get() { "Menyinkronkan..." } else { "Sinkronisasi dari bpomBandung" }}</span>
+                        </Button>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-muted text-left border-b">
+                                    <th class="p-2.5">"Pegawai"</th>
+                                    <th class="p-2.5">"NIP"</th>
+                                    <th class="p-2.5">"Jabatan / Unit Kerja"</th>
+                                    <th class="p-2.5">"Status Sobat K3"</th>
+                                    <th class="p-2.5 text-right">"Aktivasi / Role"</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <For
+                                    each=move || {
+                                        let q = emp_search.get().to_lowercase();
+                                        employees
+                                            .get()
+                                            .into_iter()
+                                            .filter(|e| {
+                                                q.is_empty()
+                                                    || e.full_name.to_lowercase().contains(&q)
+                                                    || e.nip.to_lowercase().contains(&q)
+                                                    || e.unit_kerja.to_lowercase().contains(&q)
+                                                    || e.email.to_lowercase().contains(&q)
+                                            })
+                                            .collect::<Vec<_>>()
+                                    }
+                                    key=|e| (e.id, e.linked_role.map(|r| r.as_str().to_string()), e.synced_at)
+                                    children=move |emp| {
+                                        let emp_id = emp.id.to_string();
+                                        let selected_role = RwSignal::new(
+                                            emp.linked_role
+                                                .unwrap_or(UserRole::AnggotaTimK3)
+                                                .as_str()
+                                                .to_string(),
+                                        );
+                                        let badge_v = if emp.linked_user_id.is_some() {
+                                            BadgeVariant::Success
+                                        } else {
+                                            BadgeVariant::Outline
+                                        };
+                                        let status_lbl = emp
+                                            .linked_role
+                                            .map(|r| r.display_name().to_string())
+                                            .unwrap_or_else(|| "Belum Diaktifkan".to_string());
+                                        view! {
+                                            <tr class="border-b">
+                                                <td class="p-2.5">
+                                                    <div class="font-medium">{emp.full_name.clone()}</div>
+                                                    <div class="text-[11px] text-muted-foreground">{emp.email.clone()}</div>
+                                                </td>
+                                                <td class="p-2.5 whitespace-nowrap">{if emp.nip.is_empty() { "-".to_string() } else { emp.nip.clone() }}</td>
+                                                <td class="p-2.5">
+                                                    <div>{if emp.jabatan.is_empty() { "-".to_string() } else { emp.jabatan.clone() }}</div>
+                                                    <div class="text-[11px] text-muted-foreground">{emp.unit_kerja.clone()}</div>
+                                                </td>
+                                                <td class="p-2.5">
+                                                    <Badge variant=badge_v>{status_lbl}</Badge>
+                                                </td>
+                                                <td class="p-2.5 text-right whitespace-nowrap">
+                                                    <div class="inline-flex items-center gap-1.5">
+                                                        <select
+                                                            class="h-8 rounded-md border border-input bg-card px-2 text-xs"
+                                                            on:change=move |ev| selected_role.set(event_target_value(&ev))
+                                                            prop:value=move || selected_role.get()
+                                                        >
+                                                            <option value="anggota_tim_k3">"Anggota"</option>
+                                                            <option value="sekretaris_tim_k3">"Sekretaris"</option>
+                                                            <option value="ketua_tim_k3">"Ketua"</option>
+                                                            <option value="admin">"Admin"</option>
+                                                        </select>
+                                                        <Button
+                                                            size=ButtonSize::Sm
+                                                            variant=ButtonVariant::Outline
+                                                            on_click=Callback::new(move |_| {
+                                                                let Some(token) = state.token.get_untracked() else {
+                                                                    return;
+                                                                };
+                                                                let role = UserRole::from_str(&selected_role.get_untracked())
+                                                                    .unwrap_or(UserRole::AnggotaTimK3);
+                                                                let eid = emp_id.clone();
+                                                                wasm_bindgen_futures::spawn_local(async move {
+                                                                    match api_provision_employee(&eid, role, &token).await {
+                                                                        Ok(_) => {
+                                                                            state.notify("Akun pegawai berhasil diaktifkan/diperbarui", false);
+                                                                            load();
+                                                                        }
+                                                                        Err(e) => state.notify(e, true),
+                                                                    }
+                                                                });
+                                                            })
+                                                        >
+                                                            <span>"Simpan Role"</span>
+                                                        </Button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        }
+                                    }
+                                />
+                            </tbody>
+                        </table>
+                    </div>
+                </Card>
             </Show>
 
             <Show when=move || active_tab.get() == "logs">

@@ -430,15 +430,15 @@ pub fn ProgramsPage() -> impl IntoView {
                         <table class="w-full text-[11px] border-collapse">
                             <thead>
                                 <tr class="bg-primary text-primary-foreground">
-                                    <th class="p-2.5 border border-emerald-800">"Kode"</th>
-                                    <th class="p-2.5 border border-emerald-800 min-w-[220px] text-left">"Uraian Program Kerja"</th>
-                                    <th class="p-2.5 border border-emerald-800 min-w-[140px] text-left">"PIC"</th>
+                                    <th class="p-2.5 border border-slate-600/70">"Kode"</th>
+                                    <th class="p-2.5 border border-slate-600/70 min-w-[220px] text-left">"Uraian Program Kerja"</th>
+                                    <th class="p-2.5 border border-slate-600/70 min-w-[140px] text-left">"PIC"</th>
                                     {(1..=12).map(|m| view! {
-                                        <th class="p-2 border border-emerald-800 text-center">{month_short_name(m)}</th>
+                                        <th class="p-2 border border-slate-600/70 text-center">{month_short_name(m)}</th>
                                     }).collect_view()}
-                                    <th class="p-2.5 border border-emerald-800">"Target"</th>
-                                    <th class="p-2.5 border border-emerald-800">"Real"</th>
-                                    <th class="p-2.5 border border-emerald-800">"Capaian"</th>
+                                    <th class="p-2.5 border border-slate-600/70">"Target"</th>
+                                    <th class="p-2.5 border border-slate-600/70">"Real"</th>
+                                    <th class="p-2.5 border border-slate-600/70">"Capaian"</th>
                                 </tr>
                             </thead>
                             <tbody>

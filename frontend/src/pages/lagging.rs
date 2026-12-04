@@ -141,7 +141,7 @@ pub fn LaggingPage() -> impl IntoView {
             <div>
                 <h1 class="text-xl md:text-2xl font-bold">"E. Pemantauan Indikator Tertinggal (Lagging Indicators)"</h1>
                 <p class="text-xs md:text-sm text-muted-foreground">
-                    "Statistik K3L Tahun 2027. Parameter 12–15 (Safe Manhours, FR, SR, TRIR) dihitung otomatis dari Tabel 1 dan data insiden."
+                    {move || format!("Statistik K3L Tahun {}. Parameter 12–15 (Safe Manhours, FR, SR, TRIR) dihitung otomatis dari Tabel 1 dan data insiden.", state.active_period.get().map(|p| p.year).unwrap_or(2026))}
                 </p>
             </div>
 

@@ -64,9 +64,19 @@ pub struct UserDto {
     pub full_name: String,
     pub nip: String,
     pub position_title: String,
+    #[serde(default)]
+    pub unit_kerja: String,
+    #[serde(default = "default_auth_source")]
+    pub auth_source: String,
+    #[serde(default)]
+    pub geulis_pegawai_id: Option<i64>,
     pub role: UserRole,
     pub is_active: bool,
     pub created_at: DateTime<Utc>,
+}
+
+fn default_auth_source() -> String {
+    "local".to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -76,9 +86,45 @@ pub struct LoginRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SsoLoginRequest {
+    pub token: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LoginResponse {
     pub token: String,
     pub user: UserDto,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SyncedEmployeeDto {
+    pub id: Uuid,
+    pub geulis_pegawai_id: i64,
+    pub geulis_user_id: Option<i64>,
+    pub nip: String,
+    pub email: String,
+    pub full_name: String,
+    pub jabatan: String,
+    pub unit_kerja: String,
+    pub pangkat_golongan: String,
+    pub jenis_pegawai: String,
+    pub kedudukan: String,
+    pub is_active: bool,
+    pub synced_at: DateTime<Utc>,
+    pub linked_user_id: Option<Uuid>,
+    pub linked_role: Option<UserRole>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SyncSummaryDto {
+    pub total_fetched: usize,
+    pub synced_employees: usize,
+    pub updated_users: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProvisionEmployeeRequest {
+    pub role: UserRole,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -157,6 +203,12 @@ pub struct UpdatePeriodRequest {
     pub secretary_nip: String,
     pub head_name: String,
     pub head_nip: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CreatePeriodRequest {
+    pub year: i32,
+    pub copy_from_period_id: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -339,4 +391,98 @@ pub struct DashboardSummaryDto {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiError {
     pub message: String,
+}
+
+pub const HIRADC_FUNGSIS: [(&str, &str); 5] = [
+    ("tata-usaha", "Bagian Tata Usaha"),
+    ("pengujian", "Fungsi Pengujian"),
+    ("pemeriksaan", "Fungsi Pemeriksaan"),
+    ("penindakan", "Fungsi Penindakan"),
+    ("infokom", "Fungsi Infokom"),
+];
+
+pub fn hiradc_fungsi_label(slug: &str) -> Option<&'static str> {
+    HIRADC_FUNGSIS
+        .iter()
+        .find(|(s, _)| *s == slug)
+        .map(|(_, label)| *label)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct HiradcItemDto {
+    pub id: Uuid,
+    pub period_id: Uuid,
+    pub fungsi: String,
+    pub bag: String,
+    pub item_no: String,
+    pub akt: String,
+    pub frek: String,
+    pub sub: String,
+    pub bhy: String,
+    pub fak: String,
+    pub sbr: String,
+    pub kk3: String,
+    pub klain: String,
+    pub dar: String,
+    pub pk3: String,
+    pub plain: String,
+    pub p: Option<i32>,
+    pub s: Option<i32>,
+    pub tr: Option<i32>,
+    pub lv: String,
+    pub elim: String,
+    pub subs: String,
+    pub rek: String,
+    pub adm: String,
+    pub apd: String,
+    pub r#ref: String,
+    pub biaya: String,
+    pub due: String,
+    pub eff: String,
+    pub pic: String,
+    pub tamb: String,
+    pub tsp: String,
+    pub p2: Option<i32>,
+    pub s2: Option<i32>,
+    pub tr2: Option<i32>,
+    pub lv2: String,
+    pub ket: String,
+    pub usulan: bool,
+    pub sort_order: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpsertHiradcItemRequest {
+    pub bag: String,
+    pub item_no: String,
+    pub akt: String,
+    pub frek: String,
+    pub sub: String,
+    pub bhy: String,
+    pub fak: String,
+    pub sbr: String,
+    pub kk3: String,
+    pub klain: String,
+    pub dar: String,
+    pub pk3: String,
+    pub plain: String,
+    pub p: Option<i32>,
+    pub s: Option<i32>,
+    pub elim: String,
+    pub subs: String,
+    pub rek: String,
+    pub adm: String,
+    pub apd: String,
+    pub r#ref: String,
+    pub biaya: String,
+    pub due: String,
+    pub eff: String,
+    pub pic: String,
+    pub tamb: String,
+    pub tsp: String,
+    pub p2: Option<i32>,
+    pub s2: Option<i32>,
+    pub ket: String,
+    pub usulan: bool,
+    pub sort_order: i32,
 }

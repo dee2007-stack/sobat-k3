@@ -243,3 +243,62 @@ pub fn IconMenu(#[prop(optional, into)] class: String) -> impl IntoView {
         </svg>
     }
 }
+
+#[component]
+pub fn IconBuilding(#[prop(optional, into)] class: String) -> impl IntoView {
+    let cls = if class.is_empty() { "w-4 h-4".to_string() } else { class };
+    view! {
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class=cls>
+            <path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/>
+            <path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/>
+            <path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/>
+            <path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>
+        </svg>
+    }
+}
+
+#[component]
+pub fn IconFlaskConical(#[prop(optional, into)] class: String) -> impl IntoView {
+    let cls = if class.is_empty() { "w-4 h-4".to_string() } else { class };
+    view! {
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class=cls>
+            <path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/>
+            <path d="M8.5 2h7"/>
+            <path d="M7 16h10"/>
+        </svg>
+    }
+}
+
+#[component]
+pub fn IconClipboardCheck(#[prop(optional, into)] class: String) -> impl IntoView {
+    let cls = if class.is_empty() { "w-4 h-4".to_string() } else { class };
+    view! {
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class=cls>
+            <rect width="8" height="4" x="8" y="2" rx="1" ry="1"/>
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+            <path d="m9 14 2 2 4-4"/>
+        </svg>
+    }
+}
+
+#[component]
+pub fn IconShieldAlert(#[prop(optional, into)] class: String) -> impl IntoView {
+    let cls = if class.is_empty() { "w-4 h-4".to_string() } else { class };
+    view! {
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class=cls>
+            <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+            <path d="M12 8v4"/><path d="M12 16h.01"/>
+        </svg>
+    }
+}
+
+#[component]
+pub fn IconMegaphone(#[prop(optional, into)] class: String) -> impl IntoView {
+    let cls = if class.is_empty() { "w-4 h-4".to_string() } else { class };
+    view! {
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class=cls>
+            <path d="m3 11 18-5v12L3 14v-3z"/>
+            <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>
+        </svg>
+    }
+}

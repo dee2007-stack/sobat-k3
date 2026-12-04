@@ -183,7 +183,7 @@ pub async fn list_programs(
 
     let list = fetch_programs_for_period(pool.inner(), period_id)
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
 
     Ok(Json(list))
 }
@@ -203,6 +203,8 @@ pub async fn create_program(
             }),
         )
     })?;
+
+    crate::db::ensure_period_unlocked(pool.inner(), period_id).await?;
 
     let prog_id = Uuid::new_v4();
     sqlx::query(
@@ -234,7 +236,7 @@ pub async fn create_program(
     .bind(req.sort_order)
     .execute(pool.inner())
     .await
-    .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+    .map_err(crate::db::internal_error)?;
 
     for m in 1..=12 {
         let month_data = req.months.iter().find(|x| x.month == m);
@@ -260,7 +262,7 @@ pub async fn create_program(
         .bind(master.0.id)
         .execute(pool.inner())
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
     }
 
     log_audit(
@@ -276,7 +278,7 @@ pub async fn create_program(
 
     let all = fetch_programs_for_period(pool.inner(), period_id)
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
     let created = all
         .into_iter()
         .find(|p| p.id == prog_id)
@@ -304,6 +306,8 @@ pub async fn update_program(
             }),
         )
     })?;
+
+    crate::db::ensure_program_unlocked(pool.inner(), prog_id).await?;
 
     let period_row: Option<(Uuid,)> = sqlx::query_as(
         "UPDATE work_programs
@@ -335,7 +339,7 @@ pub async fn update_program(
     .bind(prog_id)
     .fetch_optional(pool.inner())
     .await
-    .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+    .map_err(crate::db::internal_error)?;
 
     let Some((period_id,)) = period_row else {
         return Err((
@@ -361,7 +365,7 @@ pub async fn update_program(
         .bind(md.month)
         .execute(pool.inner())
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
     }
 
     log_audit(
@@ -377,7 +381,7 @@ pub async fn update_program(
 
     let all = fetch_programs_for_period(pool.inner(), period_id)
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
     let updated = all.into_iter().find(|p| p.id == prog_id).ok_or((
         Status::NotFound,
         Json(ApiError {
@@ -413,6 +417,8 @@ pub async fn update_program_month(
         )
     })?;
 
+    crate::db::ensure_program_unlocked(pool.inner(), prog_id).await?;
+
     if auth.role.can_manage_master() {
         if let (Some(label), Some(pval)) = (&req.plan_label, req.plan_value) {
             sqlx::query(
@@ -429,7 +435,7 @@ pub async fn update_program_month(
             .bind(month)
             .execute(pool.inner())
             .await
-            .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+            .map_err(crate::db::internal_error)?;
         } else {
             sqlx::query(
                 "UPDATE work_program_monthly
@@ -443,7 +449,7 @@ pub async fn update_program_month(
             .bind(month)
             .execute(pool.inner())
             .await
-            .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+            .map_err(crate::db::internal_error)?;
         }
     } else {
         sqlx::query(
@@ -458,7 +464,7 @@ pub async fn update_program_month(
         .bind(month)
         .execute(pool.inner())
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
     }
 
     let (period_id,): (Uuid,) =
@@ -466,7 +472,7 @@ pub async fn update_program_month(
             .bind(prog_id)
             .fetch_one(pool.inner())
             .await
-            .map_err(|e| (Status::NotFound, Json(ApiError { message: e.to_string() })))?;
+            .map_err(|_| (Status::NotFound, Json(ApiError { message: "Program tidak ditemukan".to_string() })))?;
 
     log_audit(
         pool.inner(),
@@ -481,7 +487,7 @@ pub async fn update_program_month(
 
     let all = fetch_programs_for_period(pool.inner(), period_id)
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
     let updated = all.into_iter().find(|p| p.id == prog_id).ok_or((
         Status::NotFound,
         Json(ApiError {
@@ -506,11 +512,13 @@ pub async fn delete_program(
         )
     })?;
 
+    crate::db::ensure_program_unlocked(pool.inner(), prog_id).await?;
+
     sqlx::query("DELETE FROM work_programs WHERE id = $1")
         .bind(prog_id)
         .execute(pool.inner())
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
 
     log_audit(
         pool.inner(),
@@ -545,11 +553,30 @@ pub async fn upload_evidence(
         )
     })?;
 
+    crate::db::ensure_program_unlocked(pool.inner(), prog_id).await?;
+
+    let ext = std::path::Path::new(filename)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+        .unwrap_or_default();
+    let allowed_exts = [
+        "pdf", "png", "jpg", "jpeg", "webp", "xlsx", "xls", "doc", "docx", "csv", "txt",
+    ];
+    if !allowed_exts.contains(&ext.as_str()) {
+        return Err((
+            Status::BadRequest,
+            Json(ApiError {
+                message: "Ekstensi file tidak diizinkan (gunakan pdf, gambar, office, csv, atau txt)".to_string(),
+            }),
+        ));
+    }
+
     let upload_dir = env::var("UPLOAD_DIR").unwrap_or_else(|_| "./uploads".to_string());
     let dir_path = PathBuf::from(&upload_dir);
     tokio::fs::create_dir_all(&dir_path)
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
 
     let file_id = Uuid::new_v4();
     let safe_name: String = filename
@@ -569,7 +596,7 @@ pub async fn upload_evidence(
         .open(10.mebibytes())
         .into_bytes()
         .await
-        .map_err(|e| (Status::BadRequest, Json(ApiError { message: e.to_string() })))?;
+        .map_err(|_| (Status::BadRequest, Json(ApiError { message: "Gagal membaca data file yang diunggah".to_string() })))?;
 
     if !bytes.is_complete() {
         return Err((
@@ -584,7 +611,7 @@ pub async fn upload_evidence(
     let file_size = raw.len() as i64;
     tokio::fs::write(&full_path, &raw)
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
 
     let mime = content_type
         .map(|c| c.to_string())
@@ -605,7 +632,7 @@ pub async fn upload_evidence(
     .bind(auth.id)
     .fetch_one(pool.inner())
     .await
-    .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+    .map_err(crate::db::internal_error)?;
 
     Ok(Json(EvidenceFileDto {
         id: row.id,
@@ -621,6 +648,7 @@ pub async fn upload_evidence(
 #[get("/api/evidence/<file_id>")]
 pub async fn download_evidence(
     pool: &State<PgPool>,
+    _auth: AuthUser,
     file_id: &str,
 ) -> Result<NamedFile, Status> {
     let fid = Uuid::parse_str(file_id).map_err(|_| Status::BadRequest)?;

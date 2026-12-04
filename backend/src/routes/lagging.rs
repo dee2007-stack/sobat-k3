@@ -236,7 +236,7 @@ pub async fn list_lagging(
 
     let list = fetch_lagging_for_period(pool.inner(), period_id)
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
 
     Ok(Json(list))
 }
@@ -257,6 +257,8 @@ pub async fn update_lagging_meta(
         )
     })?;
 
+    crate::db::ensure_lagging_unlocked(pool.inner(), ind_id).await?;
+
     let row: Option<(Uuid,)> = sqlx::query_as(
         "UPDATE lagging_indicators
          SET root_cause_analysis = $1, corrective_action = $2
@@ -268,7 +270,7 @@ pub async fn update_lagging_meta(
     .bind(ind_id)
     .fetch_optional(pool.inner())
     .await
-    .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+    .map_err(crate::db::internal_error)?;
 
     let Some((period_id,)) = row else {
         return Err((
@@ -292,7 +294,7 @@ pub async fn update_lagging_meta(
 
     let all = fetch_lagging_for_period(pool.inner(), period_id)
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
     let updated = all.into_iter().find(|i| i.id == ind_id).ok_or((
         Status::NotFound,
         Json(ApiError {
@@ -334,7 +336,7 @@ pub async fn update_lagging_month(
     .bind(ind_id)
     .fetch_optional(pool.inner())
     .await
-    .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+    .map_err(crate::db::internal_error)?;
 
     let Some((period_id, is_auto)) = ind_info else {
         return Err((
@@ -354,6 +356,8 @@ pub async fn update_lagging_month(
         ));
     }
 
+    crate::db::ensure_period_unlocked(pool.inner(), period_id).await?;
+
     sqlx::query(
         "UPDATE lagging_monthly
          SET value = $1, lost_days = $2, incident_notes = $3, updated_by = $4, updated_at = NOW()
@@ -367,7 +371,7 @@ pub async fn update_lagging_month(
     .bind(month)
     .execute(pool.inner())
     .await
-    .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+    .map_err(crate::db::internal_error)?;
 
     log_audit(
         pool.inner(),
@@ -382,7 +386,7 @@ pub async fn update_lagging_month(
 
     let all = fetch_lagging_for_period(pool.inner(), period_id)
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
     let updated = all.into_iter().find(|i| i.id == ind_id).ok_or((
         Status::NotFound,
         Json(ApiError {

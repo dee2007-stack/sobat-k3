@@ -18,12 +18,12 @@ pub async fn list_users(
     _admin: AdminGuard,
 ) -> Result<Json<Vec<UserDto>>, (Status, Json<ApiError>)> {
     let rows = sqlx::query_as::<_, UserRow>(
-        "SELECT id, username, email, full_name, nip, position_title, role, password_hash, is_active, created_at
+        "SELECT id, username, email, full_name, nip, position_title, unit_kerja, auth_source, geulis_pegawai_id, role, password_hash, is_active, created_at
          FROM users ORDER BY created_at ASC",
     )
     .fetch_all(pool.inner())
     .await
-    .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+    .map_err(crate::db::internal_error)?;
 
     Ok(Json(rows.into_iter().map(|r| r.into_dto()).collect()))
 }
@@ -53,7 +53,7 @@ pub async fn create_user(
     let row = sqlx::query_as::<_, UserRow>(
         "INSERT INTO users (username, email, full_name, nip, position_title, role, password_hash)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
-         RETURNING id, username, email, full_name, nip, position_title, role, password_hash, is_active, created_at",
+         RETURNING id, username, email, full_name, nip, position_title, unit_kerja, auth_source, geulis_pegawai_id, role, password_hash, is_active, created_at",
     )
     .bind(req.username.trim())
     .bind(req.email.trim())
@@ -108,7 +108,7 @@ pub async fn update_user(
         "UPDATE users
          SET email = $1, full_name = $2, nip = $3, position_title = $4, role = $5, is_active = $6, updated_at = NOW()
          WHERE id = $7
-         RETURNING id, username, email, full_name, nip, position_title, role, password_hash, is_active, created_at",
+         RETURNING id, username, email, full_name, nip, position_title, unit_kerja, auth_source, geulis_pegawai_id, role, password_hash, is_active, created_at",
     )
     .bind(req.email.trim())
     .bind(req.full_name.trim())
@@ -187,7 +187,7 @@ pub async fn reset_password(
         .bind(user_id)
         .execute(pool.inner())
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
 
     if res.rows_affected() == 0 {
         return Err((
@@ -240,7 +240,7 @@ pub async fn delete_user(
         .bind(user_id)
         .execute(pool.inner())
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
 
     log_audit(
         pool.inner(),
@@ -279,7 +279,7 @@ pub async fn list_audit_logs(
     )
     .fetch_all(pool.inner())
     .await
-    .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+    .map_err(crate::db::internal_error)?;
 
     Ok(Json(
         rows.into_iter()

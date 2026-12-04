@@ -98,7 +98,7 @@ pub async fn get_work_hours(
 
     let summary = fetch_work_hours_summary(pool.inner(), period_id)
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
 
     Ok(Json(summary))
 }
@@ -129,6 +129,8 @@ pub async fn update_work_hours_month(
         )
     })?;
 
+    crate::db::ensure_period_unlocked(pool.inner(), period_id).await?;
+
     sqlx::query(
         "UPDATE work_hours_monthly
          SET effective_days = $1, standard_hours_per_day = $2, avg_employees_present = $3, updated_at = NOW()
@@ -141,7 +143,7 @@ pub async fn update_work_hours_month(
     .bind(month)
     .execute(pool.inner())
     .await
-    .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+    .map_err(crate::db::internal_error)?;
 
     log_audit(
         pool.inner(),
@@ -159,7 +161,7 @@ pub async fn update_work_hours_month(
 
     let summary = fetch_work_hours_summary(pool.inner(), period_id)
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
 
     Ok(Json(summary))
 }

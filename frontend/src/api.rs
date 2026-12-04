@@ -139,6 +139,13 @@ pub async fn api_list_periods(token: &str) -> Result<Vec<DocumentPeriodDto>, Str
     get_json("/api/periods", token).await
 }
 
+pub async fn api_create_period(
+    req: &CreatePeriodRequest,
+    token: &str,
+) -> Result<DocumentPeriodDto, String> {
+    post_json("/api/periods", req, Some(token)).await
+}
+
 pub async fn api_update_period(
     id: &str,
     req: &UpdatePeriodRequest,
@@ -282,4 +289,119 @@ pub async fn api_delete_user(id: &str, token: &str) -> Result<(), String> {
 
 pub async fn api_list_audit_logs(token: &str) -> Result<Vec<AuditLogDto>, String> {
     get_json("/api/audit-logs", token).await
+}
+
+pub async fn api_sso_login(token_sso: &str) -> Result<LoginResponse, String> {
+    post_json(
+        "/api/auth/sso",
+        &SsoLoginRequest {
+            token: token_sso.to_string(),
+        },
+        None,
+    )
+    .await
+}
+
+pub async fn api_sync_employees(token: &str) -> Result<SyncSummaryDto, String> {
+    post_json("/api/employees/sync", &serde_json::json!({}), Some(token)).await
+}
+
+pub async fn api_list_employees(token: &str) -> Result<Vec<SyncedEmployeeDto>, String> {
+    get_json("/api/employees", token).await
+}
+
+pub async fn api_provision_employee(
+    id: &str,
+    role: UserRole,
+    token: &str,
+) -> Result<UserDto, String> {
+    post_json(
+        &format!("/api/employees/{}/provision", id),
+        &ProvisionEmployeeRequest { role },
+        Some(token),
+    )
+    .await
+}
+
+pub async fn api_list_hiradc(
+    period_id: &str,
+    fungsi: &str,
+    token: &str,
+) -> Result<Vec<HiradcItemDto>, String> {
+    get_json(&format!("/api/periods/{}/hiradc/{}", period_id, fungsi), token).await
+}
+
+pub async fn api_create_hiradc(
+    period_id: &str,
+    fungsi: &str,
+    req: &UpsertHiradcItemRequest,
+    token: &str,
+) -> Result<HiradcItemDto, String> {
+    post_json(
+        &format!("/api/periods/{}/hiradc/{}", period_id, fungsi),
+        req,
+        Some(token),
+    )
+    .await
+}
+
+pub async fn api_update_hiradc(
+    id: &str,
+    req: &UpsertHiradcItemRequest,
+    token: &str,
+) -> Result<HiradcItemDto, String> {
+    put_json(&format!("/api/hiradc/{}", id), req, token).await
+}
+
+pub async fn api_verify_hiradc(id: &str, token: &str) -> Result<HiradcItemDto, String> {
+    post_json(&format!("/api/hiradc/{}/verify", id), &serde_json::json!({}), Some(token)).await
+}
+
+pub async fn api_delete_hiradc(id: &str, token: &str) -> Result<(), String> {
+    delete_req(&format!("/api/hiradc/{}", id), token).await
+}
+
+pub async fn download_hiradc_xlsx(
+    period_id: &str,
+    fungsi: &str,
+    year: i32,
+    token: &str,
+) -> Result<(), String> {
+    let url = api_url(&format!(
+        "/api/periods/{}/hiradc/{}/export/xlsx",
+        period_id, fungsi
+    ));
+    let resp = Request::get(&url)
+        .header("Authorization", &format!("Bearer {}", token))
+        .send()
+        .await
+        .map_err(|e| format!("Koneksi gagal: {}", e))?;
+    if !resp.ok() {
+        return Err(format!("Gagal export Excel HIRADC (HTTP {})", resp.status()));
+    }
+    let bytes = resp
+        .binary()
+        .await
+        .map_err(|e| format!("Gagal membaca file: {}", e))?;
+    let uint8 = js_sys::Uint8Array::from(bytes.as_slice());
+    let array = js_sys::Array::new();
+    array.push(&uint8.buffer());
+    let opts = BlobPropertyBag::new();
+    opts.set_type("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    let blob = Blob::new_with_u8_array_sequence_and_options(&array, &opts)
+        .map_err(|_| "Gagal membuat Blob".to_string())?;
+    let obj_url =
+        Url::create_object_url_with_blob(&blob).map_err(|_| "Gagal membuat URL Blob".to_string())?;
+    let window = web_sys::window().ok_or("No window")?;
+    let document = window.document().ok_or("No document")?;
+    let anchor: HtmlAnchorElement = document
+        .create_element("a")
+        .map_err(|_| "Create anchor failed")?
+        .dyn_into()
+        .map_err(|_| "Cast anchor failed")?;
+    anchor.set_href(&obj_url);
+    anchor.set_download(&format!("HIRADC_{}_{}.xlsx", fungsi, year));
+    anchor.click();
+    let _ = Url::revoke_object_url(&obj_url);
+    Ok(())
 }

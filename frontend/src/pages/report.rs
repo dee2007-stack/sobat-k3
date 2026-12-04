@@ -152,7 +152,7 @@ pub fn ReportPage() -> impl IntoView {
                     <Card>
                         <CardHeader class="bg-primary text-primary-foreground rounded-t-xl pb-5">
                             <CardTitle class="text-base md:text-lg">{p.title.clone()}</CardTitle>
-                            <p class="text-xs text-emerald-100">{p.subtitle.clone()}</p>
+                            <p class="text-xs text-zinc-300">{p.subtitle.clone()}</p>
                         </CardHeader>
                         <CardContent class="p-4 md:p-6 space-y-4 text-xs md:text-sm">
                             <div class="rounded-lg border-l-4 border-primary bg-muted/40 p-3 space-y-1">

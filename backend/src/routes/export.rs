@@ -38,7 +38,7 @@ pub async fn get_dashboard(
     .bind(period_id)
     .fetch_optional(pool.inner())
     .await
-    .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?
+    .map_err(crate::db::internal_error)?
     .ok_or((
         Status::NotFound,
         Json(ApiError {
@@ -49,13 +49,13 @@ pub async fn get_dashboard(
 
     let wh = fetch_work_hours_summary(pool.inner(), period_id)
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
     let programs = fetch_programs_for_period(pool.inner(), period_id)
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
     let lagging = fetch_lagging_for_period(pool.inner(), period_id)
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
 
     let val_of = |key: &str| -> f64 {
         lagging
@@ -169,18 +169,18 @@ pub async fn export_xlsx(
     .bind(period_id)
     .fetch_one(pool.inner())
     .await
-    .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?
+    .map_err(crate::db::internal_error)?
     .into_dto();
 
     let wh = fetch_work_hours_summary(pool.inner(), period_id)
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
     let programs = fetch_programs_for_period(pool.inner(), period_id)
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
     let lagging = fetch_lagging_for_period(pool.inner(), period_id)
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
 
     let mut workbook = Workbook::new();
     let header_fmt = Format::new()
@@ -385,7 +385,7 @@ pub async fn export_xlsx(
 
     let bytes = workbook
         .save_to_buffer()
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
 
     Ok(XlsxFile {
         bytes,

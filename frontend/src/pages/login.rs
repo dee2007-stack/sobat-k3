@@ -14,6 +14,7 @@ pub fn LoginPage() -> impl IntoView {
     let password = RwSignal::new(String::new());
     let loading = RwSignal::new(false);
     let error_msg = RwSignal::new(Option::<String>::None);
+    let show_local = RwSignal::new(false);
 
     let on_submit = move |ev: web_sys::SubmitEvent| {
         ev.prevent_default();
@@ -44,45 +45,61 @@ pub fn LoginPage() -> impl IntoView {
     };
 
     view! {
-        <div class="min-h-screen flex items-center justify-center bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-900 p-4">
-            <Card class="w-full max-w-md shadow-2xl border-emerald-800/30">
+        <div class="min-h-screen flex items-center justify-center bg-background p-4">
+            <Card class="w-full max-w-md shadow-lg border-border">
                 <CardHeader class="text-center space-y-2 pb-2">
                     <div class="mx-auto h-12 w-12 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shadow-md">
                         <IconShieldCheck class="w-6 h-6" />
                     </div>
                     <CardTitle class="text-xl pt-1">"Sobat K3 — BBPOM di Bandung"</CardTitle>
                     <p class="text-xs text-muted-foreground">
-                        "Sistem Rencana & Program Kerja K3L / P2K3 Tahun 2027"
+                        "Sistem Rencana & Program Kerja K3L / P2K3 BBPOM di Bandung"
                     </p>
                 </CardHeader>
-                <CardContent class="pt-3">
-                    <form on:submit=on_submit class="space-y-4">
-                        <Show when=move || error_msg.get().is_some()>
-                            <div class="rounded-lg bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-700">
-                                {move || error_msg.get().unwrap_or_default()}
-                            </div>
-                        </Show>
-                        <div class="space-y-1.5">
-                            <Label>"Username atau Email"</Label>
-                            <Input value=username placeholder="contoh: admin / ketua_k3" />
+                <CardContent class="pt-3 space-y-4">
+                    <a
+                        href="https://bpombandung.services/geulis/login/sobatk3Redirect"
+                        class="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow hover:opacity-95 transition"
+                    >
+                        <IconShieldCheck class="w-4 h-4" />
+                        <span>"Masuk dengan SSO Geulis"</span>
+                    </a>
+
+                    <div class="relative">
+                        <div class="absolute inset-0 flex items-center">
+                            <span class="w-full border-t" />
                         </div>
-                        <div class="space-y-1.5">
-                            <Label>"Password"</Label>
-                            <Input value=password r#type="password" placeholder="••••••••" />
-                        </div>
-                        <Button r#type="submit" class="w-full" disabled=Signal::derive(move || loading.get())>
-                            {move || if loading.get() { "Memproses..." } else { "Masuk ke Sistem" }}
-                        </Button>
-                    </form>
-                    <div class="mt-5 pt-4 border-t text-[11px] text-muted-foreground space-y-1.5">
-                        <div class="font-semibold text-foreground">"Akun Demo (Password: SobatK3!2027):"</div>
-                        <div class="grid grid-cols-2 gap-1.5">
-                            <span>"• admin (Admin)"</span>
-                            <span>"• ketua_k3 (Ketua)"</span>
-                            <span>"• sekretaris_k3 (Sekretaris)"</span>
-                            <span>"• anggota_k3 (Anggota)"</span>
+                        <div class="relative flex justify-center text-[11px] uppercase">
+                            <button
+                                type="button"
+                                class="bg-card px-2 text-muted-foreground hover:text-foreground cursor-pointer"
+                                on:click=move |_| show_local.update(|v| *v = !*v)
+                            >
+                                {move || if show_local.get() { "Tutup Login Lokal" } else { "Login Lokal (Admin / Darurat)" }}
+                            </button>
                         </div>
                     </div>
+
+                    <Show when=move || show_local.get()>
+                        <form on:submit=on_submit class="space-y-4 pt-1">
+                            <Show when=move || error_msg.get().is_some()>
+                                <div class="rounded-lg bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-700">
+                                    {move || error_msg.get().unwrap_or_default()}
+                                </div>
+                            </Show>
+                            <div class="space-y-1.5">
+                                <Label>"Username atau Email"</Label>
+                                <Input value=username placeholder="contoh: admin / ketua_k3" />
+                            </div>
+                            <div class="space-y-1.5">
+                                <Label>"Password"</Label>
+                                <Input value=password r#type="password" placeholder="••••••••" />
+                            </div>
+                            <Button r#type="submit" class="w-full" disabled=Signal::derive(move || loading.get())>
+                                {move || if loading.get() { "Memproses..." } else { "Masuk ke Sistem" }}
+                            </Button>
+                        </form>
+                    </Show>
                 </CardContent>
             </Card>
         </div>

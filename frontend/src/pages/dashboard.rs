@@ -426,7 +426,7 @@ pub fn DashboardPage() -> impl IntoView {
                             <h1 class="text-base sm:text-lg md:text-xl font-bold tracking-tight leading-snug">
                                 {p.title}
                             </h1>
-                            <p class="text-xs text-emerald-100 leading-relaxed">
+                            <p class="text-xs text-zinc-300 leading-relaxed">
                                 {p.subtitle}
                             </p>
                         </div>
@@ -447,37 +447,37 @@ pub fn DashboardPage() -> impl IntoView {
             // KPI Summary Strip
             {move || summary.get().map(|d| view! {
                 <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 no-print">
-                    <Card>
+                    <Card class="hover:border-emerald-300 transition-colors">
                         <CardContent class="space-y-1.5">
                             <div class="flex items-center justify-between text-xs font-medium text-muted-foreground">
                                 <span>"Safe Manhours"</span>
-                                <IconClock class="w-4 h-4 text-primary" />
+                                <IconClock class="w-4 h-4 text-muted-foreground" />
                             </div>
-                            <div class="text-2xl font-bold text-primary tabular-nums">{format!("{:.0}", d.safe_manhours)}</div>
+                            <div class="text-2xl font-bold text-foreground tabular-nums">{format!("{:.0}", d.safe_manhours)}</div>
                             <div class="text-[11px] text-muted-foreground">{format!("{:.0} hari kerja efektif", d.total_effective_days)}</div>
                         </CardContent>
                     </Card>
-                    <Card>
+                    <Card class="hover:border-emerald-300 transition-colors">
                         <CardContent class="space-y-1.5">
                             <div class="flex items-center justify-between text-xs font-medium text-muted-foreground">
                                 <span>"Capaian Program"</span>
-                                <IconCheckCircle class="w-4 h-4 text-emerald-600" />
+                                <IconCheckCircle class="w-4 h-4 text-muted-foreground" />
                             </div>
-                            <div class="text-2xl font-bold text-emerald-700 tabular-nums">{format!("{:.1}%", d.overall_achievement_pct)}</div>
+                            <div class="text-2xl font-bold text-foreground tabular-nums">{format!("{:.1}%", d.overall_achievement_pct)}</div>
                             <div class="text-[11px] text-muted-foreground">"Rata-rata Pilar A–D"</div>
                         </CardContent>
                     </Card>
-                    <Card>
+                    <Card class="hover:border-emerald-300 transition-colors">
                         <CardContent class="space-y-1.5">
                             <div class="flex items-center justify-between text-xs font-medium text-muted-foreground">
                                 <span>"FR / SR"</span>
-                                <IconActivity class="w-4 h-4 text-emerald-600" />
+                                <IconActivity class="w-4 h-4 text-muted-foreground" />
                             </div>
-                            <div class="text-2xl font-bold tabular-nums">{format!("{:.2} / {:.2}", d.fr, d.sr)}</div>
+                            <div class="text-2xl font-bold text-foreground tabular-nums">{format!("{:.2} / {:.2}", d.fr, d.sr)}</div>
                             <div class="text-[11px] text-muted-foreground">{format!("Fatality: {:.0} | LTI: {:.0}", d.total_fatalities, d.total_lti)}</div>
                         </CardContent>
                     </Card>
-                    <Card>
+                    <Card class="hover:border-emerald-300 transition-colors">
                         <CardContent class="space-y-1.5">
                             <div class="flex items-center justify-between text-xs font-medium text-muted-foreground">
                                 <span>"TRIR & Nearmiss"</span>
@@ -499,13 +499,13 @@ pub fn DashboardPage() -> impl IntoView {
                 <CardContent class="space-y-4">
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b-2 border-border pb-2">
                         <h2 class="text-sm md:text-base font-bold text-primary">
-                            "1. Perhitungan Kumulatif Jam Kerja Efektif & Jam Kerja Aman ASN Tahun 2027"
+                            {move || format!("1. Perhitungan Kumulatif Jam Kerja Efektif & Jam Kerja Aman ASN Tahun {}", state.active_period.get().map(|p| p.year).unwrap_or(2026))}
                         </h2>
                         <span class="text-[11px] text-muted-foreground no-print">"Klik bulan untuk mengisi kehadiran pegawai"</span>
                     </div>
-                    <div class="text-xs text-muted-foreground bg-emerald-50/70 border-l-4 border-primary px-4 py-3 rounded-r-lg leading-relaxed">
+                    <div class="text-xs text-muted-foreground bg-muted/60 border-l-4 border-primary px-4 py-3 rounded-r-lg leading-relaxed">
                         <strong>"Petunjuk Pengisian: "</strong>
-                        "Hari kerja efektif ASN tahun 2027 telah disesuaikan dengan SKB 3 Menteri ("
+                        {move || format!("Hari kerja efektif ASN tahun {} telah disesuaikan dengan SKB 3 Menteri (", state.active_period.get().map(|p| p.year).unwrap_or(2026))}
                         <strong>"242 hari kerja efektif"</strong>
                         "). Klik kolom bulan atau angka pada baris "
                         <em>"Rata-rata jumlah pegawai hadir per hari"</em>
@@ -520,19 +520,19 @@ pub fn DashboardPage() -> impl IntoView {
                                 <table class="w-full text-[11.5px] border-collapse">
                                     <thead>
                                         <tr class="bg-primary text-primary-foreground">
-                                            <th class="p-2 text-left border border-emerald-800 min-w-[240px]">"Parameter Perhitungan"</th>
+                                            <th class="p-2 text-left border border-slate-600/70 min-w-[240px]">"Parameter Perhitungan"</th>
                                             <For
                                                 each=move || months_sv.get_value()
                                                 key=|m| m.month
                                                 children=move |m| {
                                                     let m_sv = StoredValue::new(m.clone());
                                                     view! {
-                                                        <th class="p-2 text-center border border-emerald-800 min-w-[50px]">
+                                                        <th class="p-2 text-center border border-slate-600/70 min-w-[50px]">
                                                             <div>{month_short_name(m.month)}</div>
                                                             <Show when=can_master>
                                                                 <button
                                                                     type="button"
-                                                                    class="mt-0.5 inline-flex items-center gap-0.5 text-[10px] underline text-emerald-100 hover:text-white cursor-pointer no-print"
+                                                                    class="mt-0.5 inline-flex items-center gap-0.5 text-[10px] underline text-zinc-300 hover:text-white cursor-pointer no-print"
                                                                     on:click=move |_| open_wh_edit(m_sv.get_value())
                                                                 >
                                                                     <IconPencil class="w-2.5 h-2.5" />
@@ -543,7 +543,9 @@ pub fn DashboardPage() -> impl IntoView {
                                                     }
                                                 }
                                             />
-                                            <th class="p-2 text-center border border-emerald-800 min-w-[95px]">"Total / Kumulatif 2027"</th>
+                                            <th class="p-2 text-center border border-slate-600/70 min-w-[95px]">
+                                                {move || format!("Total / Kumulatif {}", state.active_period.get().map(|p| p.year).unwrap_or(2026))}
+                                            </th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -566,7 +568,7 @@ pub fn DashboardPage() -> impl IntoView {
                                                     let m_sv = StoredValue::new(m.clone());
                                                     view! {
                                                         <td
-                                                            class="p-2 border text-right tabular-nums font-semibold text-primary hover:bg-emerald-50 cursor-pointer"
+                                                            class="p-2 border text-right tabular-nums font-semibold text-primary hover:bg-accent hover:text-accent-foreground cursor-pointer"
                                                             on:click=move |_| {
                                                                 if can_master() {
                                                                     open_wh_edit(m_sv.get_value());
@@ -580,12 +582,12 @@ pub fn DashboardPage() -> impl IntoView {
                                             />
                                             <td class="p-2 border text-right tabular-nums">{format!("{:.1}", wh.avg_employees_present)}</td>
                                         </tr>
-                                        <tr class="border-b bg-emerald-50/60 font-semibold">
+                                        <tr class="border-b bg-muted/50 font-semibold">
                                             <td class="p-2 border">"Total jam kerja seluruh pegawai per hari (jam)"</td>
                                             <For each=move || months_sv.get_value() key=|m| m.month children=|m| view! { <td class="p-2 border text-right tabular-nums">{format!("{:.0}", m.total_daily_hours)}</td> } />
                                             <td class="p-2 border text-right tabular-nums">{format!("{:.0}", wh.sum_daily_hours)}</td>
                                         </tr>
-                                        <tr class="bg-emerald-100/70 font-bold text-emerald-950">
+                                        <tr class="bg-muted font-bold text-foreground">
                                             <td class="p-2 border">"Total jam kerja kumulatif per bulan (jam)"</td>
                                             <For each=move || months_sv.get_value() key=|m| m.month children=|m| view! { <td class="p-2 border text-right tabular-nums">{format!("{:.0}", m.cumulative_monthly_hours)}</td> } />
                                             <td class="p-2 border text-right tabular-nums">{format!("{:.0}", wh.total_cumulative_hours)}</td>
@@ -603,7 +605,7 @@ pub fn DashboardPage() -> impl IntoView {
                 <CardContent class="space-y-4">
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b-2 border-border pb-2">
                         <h2 class="text-sm md:text-base font-bold text-primary">
-                            "2. Matriks Tujuan, Sasaran & Program Kerja (TSP) K3L / P2K3 BBPOM di Bandung Tahun 2027"
+                            {move || format!("2. Matriks Tujuan, Sasaran & Program Kerja (TSP) K3L / P2K3 BBPOM di Bandung Tahun {}", state.active_period.get().map(|p| p.year).unwrap_or(2026))}
                         </h2>
                         <Show when=can_master>
                             <Button size=ButtonSize::Sm class="no-print shrink-0" on_click=open_new_prog>
@@ -614,7 +616,7 @@ pub fn DashboardPage() -> impl IntoView {
                     </div>
 
                     {move || state.active_period.get().map(|p| view! {
-                        <div class="text-xs text-muted-foreground bg-emerald-50/70 border-l-4 border-primary px-4 py-3 rounded-r-lg leading-relaxed">
+                        <div class="text-xs text-muted-foreground bg-muted/60 border-l-4 border-primary px-4 py-3 rounded-r-lg leading-relaxed">
                             <strong>"Identitas Dokumen Terkendali: "</strong>
                             "No. Dokumen: " <code class="px-1.5 py-0.5 rounded bg-white border">{p.doc_number}</code>
                             " | Revisi: " <code class="px-1.5 py-0.5 rounded bg-white border">{p.revision}</code>
@@ -631,27 +633,29 @@ pub fn DashboardPage() -> impl IntoView {
                         <table class="w-full text-[11px] border-collapse">
                             <thead>
                                 <tr class="bg-primary text-primary-foreground text-center">
-                                    <th rowspan="2" class="p-2 border border-emerald-800">"No."</th>
-                                    <th colspan="2" class="p-2 border border-emerald-800">"INDIKATOR TERTINGGAL (HASIL / LAGGING)"</th>
-                                    <th colspan="4" class="p-2 border border-emerald-800">"INDIKATOR TERDEPAN (PROGRAM KERJA / LEADING)"</th>
-                                    <th rowspan="2" class="p-2 border border-emerald-800 min-w-[140px]">"Penanggung Jawab (PIC)"</th>
-                                    <th colspan="12" class="p-2 border border-emerald-800">"Jadwal Pelaksanaan Tahun 2027"</th>
-                                    <th rowspan="2" class="p-2 border border-emerald-800 min-w-[140px]">"Output / Bukti Dukung"</th>
-                                    <th rowspan="2" class="p-2 border border-emerald-800">"Target Tahunan"</th>
-                                    <th rowspan="2" class="p-2 border border-emerald-800">"Realisasi Tahunan"</th>
-                                    <th rowspan="2" class="p-2 border border-emerald-800">"Capaian (%)"</th>
-                                    <th rowspan="2" class="p-2 border border-emerald-800 min-w-[120px]">"Analisis Akar Masalah (<100%)"</th>
-                                    <th rowspan="2" class="p-2 border border-emerald-800 min-w-[130px]">"Tindakan Perbaikan & Pencegahan"</th>
+                                    <th rowspan="2" class="p-2 border border-slate-600/70">"No."</th>
+                                    <th colspan="2" class="p-2 border border-slate-600/70">"INDIKATOR TERTINGGAL (HASIL / LAGGING)"</th>
+                                    <th colspan="4" class="p-2 border border-slate-600/70">"INDIKATOR TERDEPAN (PROGRAM KERJA / LEADING)"</th>
+                                    <th rowspan="2" class="p-2 border border-slate-600/70 min-w-[140px]">"Penanggung Jawab (PIC)"</th>
+                                    <th colspan="12" class="p-2 border border-slate-600/70">
+                                        {move || format!("Jadwal Pelaksanaan Tahun {}", state.active_period.get().map(|p| p.year).unwrap_or(2026))}
+                                    </th>
+                                    <th rowspan="2" class="p-2 border border-slate-600/70 min-w-[140px]">"Output / Bukti Dukung"</th>
+                                    <th rowspan="2" class="p-2 border border-slate-600/70">"Target Tahunan"</th>
+                                    <th rowspan="2" class="p-2 border border-slate-600/70">"Realisasi Tahunan"</th>
+                                    <th rowspan="2" class="p-2 border border-slate-600/70">"Capaian (%)"</th>
+                                    <th rowspan="2" class="p-2 border border-slate-600/70 min-w-[120px]">"Analisis Akar Masalah (<100%)"</th>
+                                    <th rowspan="2" class="p-2 border border-slate-600/70 min-w-[130px]">"Tindakan Perbaikan & Pencegahan"</th>
                                 </tr>
                                 <tr class="bg-primary text-primary-foreground text-center">
-                                    <th class="p-1.5 border border-emerald-800 min-w-[130px]">"Tujuan"</th>
-                                    <th class="p-1.5 border border-emerald-800 min-w-[150px]">"Sasaran Terukur"</th>
-                                    <th class="p-1.5 border border-emerald-800">"Kode"</th>
-                                    <th class="p-1.5 border border-emerald-800 min-w-[220px]">"Uraian Program Kerja"</th>
-                                    <th class="p-1.5 border border-emerald-800 min-w-[100px]">"Frekuensi"</th>
-                                    <th class="p-1.5 border border-emerald-800 min-w-[130px]">"Referensi / Dasar Hukum"</th>
+                                    <th class="p-1.5 border border-slate-600/70 min-w-[130px]">"Tujuan"</th>
+                                    <th class="p-1.5 border border-slate-600/70 min-w-[150px]">"Sasaran Terukur"</th>
+                                    <th class="p-1.5 border border-slate-600/70">"Kode"</th>
+                                    <th class="p-1.5 border border-slate-600/70 min-w-[220px]">"Uraian Program Kerja"</th>
+                                    <th class="p-1.5 border border-slate-600/70 min-w-[100px]">"Frekuensi"</th>
+                                    <th class="p-1.5 border border-slate-600/70 min-w-[130px]">"Referensi / Dasar Hukum"</th>
                                     {(1..=12).map(|m| view! {
-                                        <th class="p-1.5 border border-emerald-800 min-w-[44px]">{month_short_name(m)}</th>
+                                        <th class="p-1.5 border border-slate-600/70 min-w-[44px]">{month_short_name(m)}</th>
                                     }).collect_view()}
                                 </tr>
                             </thead>
@@ -667,7 +671,7 @@ pub fn DashboardPage() -> impl IntoView {
                                             last_pillar = p.pillar.clone();
                                             last_subcat.clear();
                                             rows_view.push(view! {
-                                                <tr class="bg-emerald-100 text-emerald-950 font-bold text-xs">
+                                                <tr class="bg-muted text-foreground font-bold text-xs">
                                                     <td colspan="26" class="p-2 border">{p.pillar_title.clone()}</td>
                                                 </tr>
                                             }.into_any());
@@ -745,24 +749,26 @@ pub fn DashboardPage() -> impl IntoView {
                                 }}
 
                                 // BAGIAN E: LAGGING INDICATORS
-                                <tr class="bg-emerald-100 text-emerald-950 font-bold text-xs">
-                                    <td colspan="26" class="p-2 border">"E. PEMANTAUAN INDIKATOR TERTINGGAL (LAGGING INDICATORS) & STATISTIK K3L TAHUN 2027"</td>
+                                <tr class="bg-muted text-foreground font-bold text-xs">
+                                    <td colspan="26" class="p-2 border">
+                                        {move || format!("E. PEMANTAUAN INDIKATOR TERTINGGAL (LAGGING INDICATORS) & STATISTIK K3L TAHUN {}", state.active_period.get().map(|p| p.year).unwrap_or(2026))}
+                                    </td>
                                 </tr>
                                 <tr class="bg-primary text-primary-foreground text-center font-semibold">
-                                    <th class="p-2 border border-emerald-800">"No."</th>
-                                    <th colspan="4" class="p-2 border border-emerald-800">"Parameter Indikator Tertinggal (Lagging Indicator)"</th>
-                                    <th class="p-2 border border-emerald-800">"Frekuensi Pantau"</th>
-                                    <th class="p-2 border border-emerald-800">"Referensi / Rumus Perhitungan"</th>
-                                    <th class="p-2 border border-emerald-800">"Penanggung Jawab"</th>
+                                    <th class="p-2 border border-slate-600/70">"No."</th>
+                                    <th colspan="4" class="p-2 border border-slate-600/70">"Parameter Indikator Tertinggal (Lagging Indicator)"</th>
+                                    <th class="p-2 border border-slate-600/70">"Frekuensi Pantau"</th>
+                                    <th class="p-2 border border-slate-600/70">"Referensi / Rumus Perhitungan"</th>
+                                    <th class="p-2 border border-slate-600/70">"Penanggung Jawab"</th>
                                     {(1..=12).map(|m| view! {
-                                        <th class="p-1.5 border border-emerald-800">{month_short_name(m)}</th>
+                                        <th class="p-1.5 border border-slate-600/70">{month_short_name(m)}</th>
                                     }).collect_view()}
-                                    <th class="p-2 border border-emerald-800">"Keterangan"</th>
-                                    <th class="p-2 border border-emerald-800">"Target Maks."</th>
-                                    <th class="p-2 border border-emerald-800">"Realisasi"</th>
-                                    <th class="p-2 border border-emerald-800">"Status Kepatuhan"</th>
-                                    <th class="p-2 border border-emerald-800">"Analisis Akar Masalah"</th>
-                                    <th class="p-2 border border-emerald-800">"Tindakan Korektif"</th>
+                                    <th class="p-2 border border-slate-600/70">"Keterangan"</th>
+                                    <th class="p-2 border border-slate-600/70">"Target Maks."</th>
+                                    <th class="p-2 border border-slate-600/70">"Realisasi"</th>
+                                    <th class="p-2 border border-slate-600/70">"Status Kepatuhan"</th>
+                                    <th class="p-2 border border-slate-600/70">"Analisis Akar Masalah"</th>
+                                    <th class="p-2 border border-slate-600/70">"Tindakan Korektif"</th>
                                 </tr>
                                 <For
                                     each=move || lagging.get()
@@ -791,7 +797,7 @@ pub fn DashboardPage() -> impl IntoView {
                                                     key=|m| m.month
                                                     children=move |m| view! {
                                                         <td
-                                                            class="p-1.5 border text-right tabular-nums cursor-pointer hover:bg-emerald-50"
+                                                            class="p-1.5 border text-right tabular-nums cursor-pointer hover:bg-accent hover:text-accent-foreground"
                                                             on:click=move |_| open_lag_month(ind_m_sv.get_value(), m.month)
                                                         >
                                                             {if is_rate { format!("{:.2}", m.value) } else { format!("{:.0}", m.value) }}
@@ -805,7 +811,7 @@ pub fn DashboardPage() -> impl IntoView {
                                                     <Badge variant=status_v>{ind.compliance_status.clone()}</Badge>
                                                 </td>
                                                 <td
-                                                    class="p-2 border cursor-pointer hover:bg-emerald-50"
+                                                    class="p-2 border cursor-pointer hover:bg-accent hover:text-accent-foreground"
                                                     on:click=move |_| {
                                                         if can_master() {
                                                             open_lag_meta(ind_meta_sv.get_value());
@@ -815,7 +821,7 @@ pub fn DashboardPage() -> impl IntoView {
                                                     {if ind.root_cause_analysis.is_empty() && can_master() { "Klik untuk isi".to_string() } else { ind.root_cause_analysis.clone() }}
                                                 </td>
                                                 <td
-                                                    class="p-2 border cursor-pointer hover:bg-emerald-50"
+                                                    class="p-2 border cursor-pointer hover:bg-accent hover:text-accent-foreground"
                                                     on:click=move |_| {
                                                         if can_master() {
                                                             open_lag_meta(ind_meta_sv.get_value());
@@ -900,7 +906,7 @@ pub fn DashboardPage() -> impl IntoView {
             <Dialog open=wh_open title="Edit Jam Kerja Bulanan">
                 <form on:submit=save_wh class="space-y-4">
                     <div class="text-sm font-semibold text-primary">
-                        {move || format!("Bulan: {} 2027", month_short_name(wh_month.get()))}
+                        {move || format!("Bulan: {} {}", month_short_name(wh_month.get()), state.active_period.get().map(|p| p.year).unwrap_or(2026))}
                     </div>
                     <div class="space-y-1.5"><Label>"Hari Kerja Efektif ASN (hari)"</Label><Input value=wh_days r#type="number" /></div>
                     <div class="space-y-1.5"><Label>"Standar Jam Kerja per Hari (jam)"</Label><Input value=wh_hours r#type="number" /></div>

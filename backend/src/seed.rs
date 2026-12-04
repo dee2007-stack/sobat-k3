@@ -1,6 +1,127 @@
 use crate::auth::hash_password;
+use serde::Deserialize;
 use sqlx::PgPool;
 use uuid::Uuid;
+
+#[derive(Deserialize)]
+struct SeedHiradcRow {
+    no: serde_json::Value,
+    akt: String,
+    frek: String,
+    sub: String,
+    bhy: String,
+    fak: String,
+    sbr: String,
+    kk3: String,
+    klain: String,
+    dar: String,
+    pk3: String,
+    plain: String,
+    p: serde_json::Value,
+    s: serde_json::Value,
+    elim: String,
+    subs: String,
+    rek: String,
+    adm: String,
+    apd: String,
+    #[serde(rename = "ref")]
+    ref_law: String,
+    biaya: String,
+    due: String,
+    eff: String,
+    pic: String,
+    tamb: String,
+    tsp: String,
+    p2: serde_json::Value,
+    s2: serde_json::Value,
+    ket: String,
+    usulan: bool,
+    bag: String,
+}
+
+fn val_to_string(v: &serde_json::Value) -> String {
+    match v {
+        serde_json::Value::Number(n) => n.to_string(),
+        serde_json::Value::String(s) => s.clone(),
+        _ => String::new(),
+    }
+}
+
+fn val_to_score(v: &serde_json::Value) -> Option<i32> {
+    match v {
+        serde_json::Value::Number(n) => n.as_i64().map(|x| x as i32).filter(|x| (1..=5).contains(x)),
+        serde_json::Value::String(s) => s.trim().parse::<i32>().ok().filter(|x| (1..=5).contains(x)),
+        _ => None,
+    }
+}
+
+pub async fn seed_hiradc_for_period(pool: &PgPool, period_id: Uuid) -> Result<(), sqlx::Error> {
+    let count: (i64,) = sqlx::query_as(
+        "SELECT COUNT(*) FROM hiradc_items WHERE period_id = $1 AND fungsi = 'tata-usaha'",
+    )
+    .bind(period_id)
+    .fetch_one(pool)
+    .await?;
+
+    if count.0 > 0 {
+        return Ok(());
+    }
+
+    let raw = include_str!("data/hiradc_tata_usaha.json");
+    let rows: Vec<SeedHiradcRow> =
+        serde_json::from_str(raw).expect("Gagal parsing seed data hiradc_tata_usaha.json");
+
+    for (idx, r) in rows.into_iter().enumerate() {
+        sqlx::query(
+            "INSERT INTO hiradc_items (
+                period_id, fungsi, bag, item_no, akt, frek, sub, bhy, fak, sbr,
+                kk3, klain, dar, pk3, plain, p, s, elim, subs, rek, adm, apd,
+                ref, biaya, due, eff, pic, tamb, tsp, p2, s2, ket, usulan, sort_order
+             ) VALUES (
+                $1, 'tata-usaha', $2, $3, $4, $5, $6, $7, $8, $9,
+                $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,
+                $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33
+             )",
+        )
+        .bind(period_id)
+        .bind(r.bag)
+        .bind(val_to_string(&r.no))
+        .bind(r.akt)
+        .bind(r.frek)
+        .bind(r.sub)
+        .bind(r.bhy)
+        .bind(r.fak)
+        .bind(r.sbr)
+        .bind(r.kk3)
+        .bind(r.klain)
+        .bind(r.dar)
+        .bind(r.pk3)
+        .bind(r.plain)
+        .bind(val_to_score(&r.p))
+        .bind(val_to_score(&r.s))
+        .bind(r.elim)
+        .bind(r.subs)
+        .bind(r.rek)
+        .bind(r.adm)
+        .bind(r.apd)
+        .bind(r.ref_law)
+        .bind(r.biaya)
+        .bind(r.due)
+        .bind(r.eff)
+        .bind(r.pic)
+        .bind(r.tamb)
+        .bind(r.tsp)
+        .bind(val_to_score(&r.p2))
+        .bind(val_to_score(&r.s2))
+        .bind(r.ket)
+        .bind(r.usulan)
+        .bind((idx + 1) as i32)
+        .execute(pool)
+        .await?;
+    }
+
+    Ok(())
+}
 
 struct SeedProgram {
     pillar: &'static str,
@@ -80,17 +201,29 @@ pub async fn run_seed(pool: &PgPool) -> Result<(), sqlx::Error> {
         }
     }
 
-    // 2. Seed Document Period 2027
+    // 2. Seed Document Periods (2026 & 2027)
+    seed_period_for_year(pool, 2026).await?;
+    seed_period_for_year(pool, 2027).await?;
+    Ok(())
+}
+
+pub async fn seed_period_for_year(pool: &PgPool, year: i32) -> Result<Uuid, sqlx::Error> {
     let period_exists: Option<(Uuid,)> =
-        sqlx::query_as("SELECT id FROM document_periods WHERE year = 2027")
+        sqlx::query_as("SELECT id FROM document_periods WHERE year = $1")
+            .bind(year)
             .fetch_optional(pool)
             .await?;
 
-    if period_exists.is_some() {
-        return Ok(());
+    if let Some((existing_id,)) = period_exists {
+        seed_hiradc_for_period(pool, existing_id).await?;
+        return Ok(existing_id);
     }
 
     let period_id = Uuid::new_v4();
+    let title = format!("RENCANA & PROGRAM KERJA K3L / P2K3 TAHUN {}", year);
+    let doc_number = format!("TSP-P2K3-BBPOM-BDG-{}", year);
+    let approval_date_text = format!("Bandung, .................... {}", year);
+
     sqlx::query(
         "INSERT INTO document_periods (
             id, year, title, subtitle, doc_number, revision, sk_basis, legal_basis,
@@ -98,14 +231,14 @@ pub async fn run_seed(pool: &PgPool) -> Result<(), sqlx::Error> {
         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'draft')"
     )
     .bind(period_id)
-    .bind(2027)
-    .bind("RENCANA & PROGRAM KERJA K3L / P2K3 BBPOM DI BANDUNG TAHUN 2027")
-    .bind("Balai Besar Pengawas Obat dan Makanan di Bandung • Jl. Pasteur No. 25, Kota Bandung • Terintegrasi SMPOMT, SMK3 PP 50/2012, ISO 45001:2018 & ISO 14001:2026")
-    .bind("TSP-P2K3-BBPOM-BDG-2027")
+    .bind(year)
+    .bind(&title)
+    .bind("Terintegrasi SMPOMT, SMK3 PP 50/2012, ISO 45001:2018 & ISO 14001:2026")
+    .bind(&doc_number)
     .bind("01 (Final)")
     .bind("Keputusan Kepala BBPOM di Bandung Nomor HK.02.02.8A.01.26.97 Tahun 2026")
     .bind("UU 1/1970, UU 27/2026, PP 50/2012, Permenaker 13/2025, Permenaker 5/2018, PP 22/2021, Kepka BPOM HK.02.02.1.2.06.21.251/2021, Kepka BPOM 289 & 290/2026")
-    .bind("Bandung, .................... 2026")
+    .bind(&approval_date_text)
     .bind("Ketua Tim P2K3 BBPOM di Bandung")
     .bind("")
     .bind("Sekretaris Tim P2K3 (Ahli K3)")
@@ -600,5 +733,7 @@ pub async fn run_seed(pool: &PgPool) -> Result<(), sqlx::Error> {
         }
     }
 
-    Ok(())
+    seed_hiradc_for_period(pool, period_id).await?;
+
+    Ok(period_id)
 }

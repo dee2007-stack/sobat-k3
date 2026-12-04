@@ -6,7 +6,8 @@ use rocket::serde::json::Json;
 use rocket::{get, post, put, State};
 use serde_json::json;
 use shared::models::{
-    ApiError, DocumentPeriodDto, SignPeriodRequest, UpdatePeriodRequest, UserRole,
+    ApiError, CreatePeriodRequest, DocumentPeriodDto, SignPeriodRequest, UpdatePeriodRequest,
+    UserRole,
 };
 use sqlx::{FromRow, PgPool};
 use uuid::Uuid;
@@ -74,9 +75,266 @@ pub async fn list_periods(
     )
     .fetch_all(pool.inner())
     .await
-    .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+    .map_err(crate::db::internal_error)?;
 
     Ok(Json(rows.into_iter().map(|r| r.into_dto()).collect()))
+}
+
+#[post("/api/periods", data = "<req>")]
+pub async fn create_period(
+    pool: &State<PgPool>,
+    master: MasterGuard,
+    req: Json<CreatePeriodRequest>,
+) -> Result<Json<DocumentPeriodDto>, (Status, Json<ApiError>)> {
+    if !(2020..=2100).contains(&req.year) {
+        return Err((
+            Status::BadRequest,
+            Json(ApiError {
+                message: "Tahun anggaran harus antara 2020 dan 2100".to_string(),
+            }),
+        ));
+    }
+
+    let exists: Option<(Uuid,)> =
+        sqlx::query_as("SELECT id FROM document_periods WHERE year = $1")
+            .bind(req.year)
+            .fetch_optional(pool.inner())
+            .await
+            .map_err(crate::db::internal_error)?;
+
+    if exists.is_some() {
+        return Err((
+            Status::Conflict,
+            Json(ApiError {
+                message: format!("Tahun anggaran {} sudah ada", req.year),
+            }),
+        ));
+    }
+
+    let new_period_id = if let Some(source_id) = req.copy_from_period_id {
+        let mut tx = pool
+            .begin()
+            .await
+            .map_err(crate::db::internal_error)?;
+
+        let source = sqlx::query_as::<_, PeriodRow>(
+            "SELECT id, year, title, subtitle, doc_number, revision, sk_basis, legal_basis,
+                    approval_date_text, chair_name, chair_nip, chair_signed_at,
+                    secretary_name, secretary_nip, secretary_verified_at,
+                    head_name, head_nip, head_approved_at, status
+             FROM document_periods WHERE id = $1",
+        )
+        .bind(source_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(crate::db::internal_error)?;
+
+        let Some(src) = source else {
+            return Err((
+                Status::NotFound,
+                Json(ApiError {
+                    message: "Periode sumber tidak ditemukan".to_string(),
+                }),
+            ));
+        };
+
+        let new_id = Uuid::new_v4();
+        let new_title = format!(
+            "RENCANA & PROGRAM KERJA K3L / P2K3 TAHUN {}",
+            req.year
+        );
+        let new_doc_number = format!("TSP-P2K3-BBPOM-BDG-{}", req.year);
+        let new_approval_date = format!("Bandung, .................... {}", req.year);
+
+        sqlx::query(
+            "INSERT INTO document_periods (
+                id, year, title, subtitle, doc_number, revision, sk_basis, legal_basis,
+                approval_date_text, chair_name, chair_nip, secretary_name, secretary_nip, head_name, head_nip, status
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'draft')",
+        )
+        .bind(new_id)
+        .bind(req.year)
+        .bind(&new_title)
+        .bind(&src.subtitle)
+        .bind(&new_doc_number)
+        .bind("01 (Final)")
+        .bind(&src.sk_basis)
+        .bind(&src.legal_basis)
+        .bind(&new_approval_date)
+        .bind(&src.chair_name)
+        .bind(&src.chair_nip)
+        .bind(&src.secretary_name)
+        .bind(&src.secretary_nip)
+        .bind(&src.head_name)
+        .bind(&src.head_nip)
+        .execute(&mut *tx)
+        .await
+        .map_err(crate::db::internal_error)?;
+
+        // Copy work hours template (reset avg_employees_present to 0)
+        sqlx::query(
+            "INSERT INTO work_hours_monthly (period_id, month, effective_days, standard_hours_per_day, avg_employees_present)
+             SELECT $1, month, effective_days, standard_hours_per_day, 0.0
+             FROM work_hours_monthly WHERE period_id = $2",
+        )
+        .bind(new_id)
+        .bind(source_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(crate::db::internal_error)?;
+
+        // Copy work programs and monthly plans (reset actual_value to 0)
+        let src_programs: Vec<(Uuid, String, String, String, String, String, String, String, String, String, String, String, String, f64, bool, i32)> = sqlx::query_as(
+            "SELECT id, pillar, pillar_title, subcategory, item_number, objective, measurable_target,
+                    code, description, frequency, reference_law, pic, output_evidence,
+                    annual_target, is_target_auto_sum, sort_order
+             FROM work_programs WHERE period_id = $1 ORDER BY sort_order ASC",
+        )
+        .bind(source_id)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(crate::db::internal_error)?;
+
+        for (old_prog_id, pillar, pillar_title, subcategory, item_number, objective, measurable_target, code, description, frequency, reference_law, pic, output_evidence, annual_target, is_target_auto_sum, sort_order) in src_programs {
+            let new_prog_id = Uuid::new_v4();
+            sqlx::query(
+                "INSERT INTO work_programs (
+                    id, period_id, pillar, pillar_title, subcategory, item_number, objective,
+                    measurable_target, code, description, frequency, reference_law, pic,
+                    output_evidence, annual_target, is_target_auto_sum, sort_order
+                 ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)",
+            )
+            .bind(new_prog_id)
+            .bind(new_id)
+            .bind(pillar)
+            .bind(pillar_title)
+            .bind(subcategory)
+            .bind(item_number)
+            .bind(objective)
+            .bind(measurable_target)
+            .bind(code)
+            .bind(description)
+            .bind(frequency)
+            .bind(reference_law)
+            .bind(pic)
+            .bind(output_evidence)
+            .bind(annual_target)
+            .bind(is_target_auto_sum)
+            .bind(sort_order)
+            .execute(&mut *tx)
+            .await
+            .map_err(crate::db::internal_error)?;
+
+            sqlx::query(
+                "INSERT INTO work_program_monthly (program_id, month, plan_label, plan_value, actual_value, notes)
+                 SELECT $1, month, plan_label, plan_value, 0.0, ''
+                 FROM work_program_monthly WHERE program_id = $2",
+            )
+            .bind(new_prog_id)
+            .bind(old_prog_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(crate::db::internal_error)?;
+        }
+
+        // Copy lagging indicators template (reset monthly values to 0)
+        let src_lagging: Vec<(i32, String, String, String, String, String, String, f64, bool)> = sqlx::query_as(
+            "SELECT item_number, parameter_name, indicator_key, frequency, reference_formula,
+                    pic, notes, max_target, is_auto_calculated
+             FROM lagging_indicators WHERE period_id = $1 ORDER BY item_number ASC",
+        )
+        .bind(source_id)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(crate::db::internal_error)?;
+
+        for (item_number, parameter_name, indicator_key, frequency, reference_formula, pic, notes, max_target, is_auto_calculated) in src_lagging {
+            let new_ind_id = Uuid::new_v4();
+            sqlx::query(
+                "INSERT INTO lagging_indicators (
+                    id, period_id, item_number, parameter_name, indicator_key, frequency,
+                    reference_formula, pic, notes, max_target, is_auto_calculated
+                 ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
+            )
+            .bind(new_ind_id)
+            .bind(new_id)
+            .bind(item_number)
+            .bind(parameter_name)
+            .bind(indicator_key)
+            .bind(frequency)
+            .bind(reference_formula)
+            .bind(pic)
+            .bind(notes)
+            .bind(max_target)
+            .bind(is_auto_calculated)
+            .execute(&mut *tx)
+            .await
+            .map_err(crate::db::internal_error)?;
+
+            for m in 1..=12 {
+                sqlx::query(
+                    "INSERT INTO lagging_monthly (indicator_id, month, value, lost_days) VALUES ($1, $2, 0.0, 0)",
+                )
+                .bind(new_ind_id)
+                .bind(m)
+                .execute(&mut *tx)
+                .await
+                .map_err(crate::db::internal_error)?;
+            }
+        }
+
+        // Copy HIRADC items
+        sqlx::query(
+            "INSERT INTO hiradc_items (
+                period_id, fungsi, bag, item_no, akt, frek, sub, bhy, fak, sbr,
+                kk3, klain, dar, pk3, plain, p, s, elim, subs, rek, adm, apd,
+                ref, biaya, due, eff, pic, tamb, tsp, p2, s2, ket, usulan, sort_order
+             )
+             SELECT $1, fungsi, bag, item_no, akt, frek, sub, bhy, fak, sbr,
+                    kk3, klain, dar, pk3, plain, p, s, elim, subs, rek, adm, apd,
+                    ref, biaya, due, eff, pic, tamb, tsp, p2, s2, ket, usulan, sort_order
+             FROM hiradc_items WHERE period_id = $2",
+        )
+        .bind(new_id)
+        .bind(source_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(crate::db::internal_error)?;
+
+        tx.commit()
+            .await
+            .map_err(crate::db::internal_error)?;
+        new_id
+    } else {
+        crate::seed::seed_period_for_year(pool.inner(), req.year)
+            .await
+            .map_err(crate::db::internal_error)?
+    };
+
+    let created = sqlx::query_as::<_, PeriodRow>(
+        "SELECT id, year, title, subtitle, doc_number, revision, sk_basis, legal_basis,
+                approval_date_text, chair_name, chair_nip, chair_signed_at,
+                secretary_name, secretary_nip, secretary_verified_at,
+                head_name, head_nip, head_approved_at, status
+         FROM document_periods WHERE id = $1",
+    )
+    .bind(new_period_id)
+    .fetch_one(pool.inner())
+    .await
+    .map_err(crate::db::internal_error)?;
+
+    log_audit(
+        pool.inner(),
+        Some(master.0.id),
+        &master.0.username,
+        "CREATE_PERIOD",
+        "document_period",
+        Some(&new_period_id.to_string()),
+        json!({ "year": req.year, "copied_from": req.copy_from_period_id }),
+    )
+    .await;
+
+    Ok(Json(created.into_dto()))
 }
 
 #[put("/api/periods/<id>", data = "<req>")]
@@ -94,6 +352,8 @@ pub async fn update_period(
             }),
         )
     })?;
+
+    crate::db::ensure_period_unlocked(pool.inner(), period_id).await?;
 
     let row = sqlx::query_as::<_, PeriodRow>(
         "UPDATE document_periods
@@ -123,7 +383,7 @@ pub async fn update_period(
     .bind(period_id)
     .fetch_optional(pool.inner())
     .await
-    .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+    .map_err(crate::db::internal_error)?;
 
     let Some(period) = row else {
         return Err((
@@ -164,6 +424,24 @@ pub async fn sign_period(
         )
     })?;
 
+    crate::db::ensure_period_unlocked(pool.inner(), period_id).await?;
+
+    let current_row: Option<(String,)> =
+        sqlx::query_as("SELECT status FROM document_periods WHERE id = $1")
+            .bind(period_id)
+            .fetch_optional(pool.inner())
+            .await
+            .map_err(crate::db::internal_error)?;
+
+    let Some((current_status,)) = current_row else {
+        return Err((
+            Status::NotFound,
+            Json(ApiError {
+                message: "Periode tidak ditemukan".to_string(),
+            }),
+        ));
+    };
+
     let sql = match req.stage.as_str() {
         "secretary" => {
             if !matches!(auth.role, UserRole::SekretarisTimK3 | UserRole::Admin) {
@@ -171,6 +449,15 @@ pub async fn sign_period(
                     Status::Forbidden,
                     Json(ApiError {
                         message: "Hanya Sekretaris Tim K3 atau Admin yang dapat memverifikasi"
+                            .to_string(),
+                    }),
+                ));
+            }
+            if current_status != "draft" {
+                return Err((
+                    Status::Conflict,
+                    Json(ApiError {
+                        message: "Verifikasi Sekretaris hanya dapat dilakukan pada status draft"
                             .to_string(),
                     }),
                 ));
@@ -187,6 +474,14 @@ pub async fn sign_period(
                     }),
                 ));
             }
+            if current_status != "verified" {
+                return Err((
+                    Status::Conflict,
+                    Json(ApiError {
+                        message: "Dokumen harus diverifikasi Sekretaris terlebih dahulu sebelum ditandatangani Ketua".to_string(),
+                    }),
+                ));
+            }
             "UPDATE document_periods SET chair_signed_at = NOW(), status = 'signed', updated_at = NOW() WHERE id = $1"
         }
         "head" => {
@@ -196,6 +491,14 @@ pub async fn sign_period(
                     Json(ApiError {
                         message: "Hanya Admin atau Ketua Tim K3 yang dapat mencatat persetujuan Kepala Balai"
                             .to_string(),
+                    }),
+                ));
+            }
+            if current_status != "signed" {
+                return Err((
+                    Status::Conflict,
+                    Json(ApiError {
+                        message: "Dokumen harus ditandatangani Ketua Tim K3 terlebih dahulu sebelum disetujui Kepala Balai".to_string(),
                     }),
                 ));
             }
@@ -215,7 +518,7 @@ pub async fn sign_period(
         .bind(period_id)
         .execute(pool.inner())
         .await
-        .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+        .map_err(crate::db::internal_error)?;
 
     let row = sqlx::query_as::<_, PeriodRow>(
         "SELECT id, year, title, subtitle, doc_number, revision, sk_basis, legal_basis,
@@ -227,7 +530,7 @@ pub async fn sign_period(
     .bind(period_id)
     .fetch_one(pool.inner())
     .await
-    .map_err(|e| (Status::InternalServerError, Json(ApiError { message: e.to_string() })))?;
+    .map_err(crate::db::internal_error)?;
 
     log_audit(
         pool.inner(),

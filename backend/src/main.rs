@@ -7,6 +7,7 @@ use dotenvy::dotenv;
 use rocket::fairing::{Fairing, Info, Kind};
 use rocket::http::{Header, Method, Status};
 use rocket::{options, routes, Request, Response};
+use sqlx::mysql::MySqlPoolOptions;
 use sqlx::postgres::PgPoolOptions;
 use std::env;
 
@@ -72,6 +73,25 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .await
         .expect("Gagal menjalankan seed awal");
 
+    let mysql_pool = match env::var("BPOM_MYSQL_URL") {
+        Ok(url) if !url.trim().is_empty() => {
+            match MySqlPoolOptions::new().max_connections(5).connect(&url).await {
+                Ok(mp) => {
+                    println!("Terhubung ke MySQL bpomBandung (read-only sync aktif).");
+                    Some(mp)
+                }
+                Err(e) => {
+                    eprintln!("Peringatan: Gagal terhubung ke MySQL bpomBandung: {}", e);
+                    None
+                }
+            }
+        }
+        _ => {
+            eprintln!("Info: BPOM_MYSQL_URL belum diatur; sinkronisasi pegawai Geulis nonaktif.");
+            None
+        }
+    };
+
     let port: u16 = env::var("ROCKET_PORT")
         .ok()
         .and_then(|v| v.parse().ok())
@@ -88,12 +108,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let _rocket = rocket::custom(figment)
         .attach(Cors)
         .manage(pool)
+        .manage(mysql_pool)
         .mount(
             "/",
             routes![
                 all_options,
                 routes::auth::login,
+                routes::auth::sso_login,
                 routes::auth::me,
+                routes::sync_geulis::sync_employees,
+                routes::sync_geulis::list_employees,
+                routes::sync_geulis::provision_employee,
                 routes::users::list_users,
                 routes::users::create_user,
                 routes::users::update_user,
@@ -101,6 +126,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 routes::users::delete_user,
                 routes::users::list_audit_logs,
                 routes::periods::list_periods,
+                routes::periods::create_period,
                 routes::periods::update_period,
                 routes::periods::sign_period,
                 routes::work_hours::get_work_hours,
@@ -117,6 +143,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 routes::lagging::update_lagging_month,
                 routes::export::get_dashboard,
                 routes::export::export_xlsx,
+                routes::hiradc::list_hiradc,
+                routes::hiradc::create_hiradc,
+                routes::hiradc::update_hiradc,
+                routes::hiradc::verify_hiradc,
+                routes::hiradc::delete_hiradc,
+                routes::hiradc::export_hiradc_xlsx,
             ],
         )
         .launch()

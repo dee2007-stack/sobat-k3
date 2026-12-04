@@ -1,14 +1,14 @@
 # Dokumentasi Deployment Production — Sobat K3
 
 - **URL Production**: `https://www.bpombandung.services/sobat-k3/`
-- **Direktori Proyek**: `/var/www/html/sobatk3`
-- **Symlink Web Root**: `/var/www/html/sobat-k3` -> `/var/www/html/sobatk3/frontend/dist`
+- **Direktori Proyek**: `/home/dee/sites/sobatk3`
+- **Symlink Web Root**: `/home/dee/sites/sobat-k3` -> `/home/dee/sites/sobatk3/frontend/dist`
 - **Tanggal**: 18 November 2026
 
 ## 1. Arsitektur Layanan
 - **Reverse Proxy Lapis 1 (Nginx)**: Terminasi TLS/HTTPS di port `443` (`bpombandung.services` / `www.bpombandung.services`), meneruskan trafik ke Apache di `127.0.0.1:8081`.
 - **Web Server Lapis 2 (Apache + `.htaccess`)**:
-  - Menyajikan static bundle Leptos WASM dari `/var/www/html/sobat-k3/`.
+  - Menyajikan static bundle Leptos WASM dari `/home/dee/sites/sobat-k3/`.
   - Mem-proxy `/sobat-k3/api/*` ke Rocket backend (`http://127.0.0.1:8010/api/$1`).
   - Menyediakan SPA fallback ke `index.html`.
 - **Backend (Rust + Rocket 0.5.1 + SQLx 0.8)**: Berjalan di `127.0.0.1:8010` dikelola oleh PM2 (`sobatk3-api`).
@@ -25,21 +25,21 @@ psql "postgres:///sobat_k3?host=/var/run/postgresql" -c "SELECT 1;"
 ```
 
 ## 3. Konfigurasi `.env` Production
-Lokasi: `/var/www/html/sobatk3/.env`
+Lokasi: `/home/dee/sites/sobatk3/.env`
 ```env
 DATABASE_URL=postgres:///sobat_k3?host=/var/run/postgresql
 JWT_SECRET=<64-char-hex-secret>
 ROCKET_PORT=8010
 ROCKET_ADDRESS=127.0.0.1
 ROCKET_PROFILE=release
-UPLOAD_DIR=/var/www/html/sobatk3/uploads
+UPLOAD_DIR=/home/dee/sites/sobatk3/uploads
 ```
 > **Catatan**: Port `8000` sudah digunakan oleh `php8.2`, sehingga backend menggunakan `127.0.0.1:8010`. Format `postgres:///sobat_k3?host=/var/run/postgresql` digunakan agar parser URL `sqlx` tidak mengalami error `Configuration(EmptyHost)`.
 
 ## 4. Konfigurasi `.htaccess` & Keamanan
-1. **Proteksi Direktori Source** (`/var/www/html/sobatk3/.htaccess`):
+1. **Proteksi Direktori Source** (`/home/dee/sites/sobatk3/.htaccess`):
    Menutup akses langsung ke source code, `.env`, `backend/`, dan `uploads/` dengan `Require all denied`.
-2. **Routing & Security Headers Web Root** (`/var/www/html/sobatk3/frontend/.htaccess` -> disalin otomatis ke `frontend/dist/.htaccess` oleh Trunk):
+2. **Routing & Security Headers Web Root** (`/home/dee/sites/sobatk3/frontend/.htaccess` -> disalin otomatis ke `frontend/dist/.htaccess` oleh Trunk):
    - Menolak akses file tersembunyi (`<FilesMatch "^\."> Require all denied`).
    - Menambahkan header `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, dan `X-XSS-Protection`.
    - Reverse proxy `^api/(.*)$` ke `http://127.0.0.1:8010/api/$1 [P,L,QSA]`.
@@ -56,13 +56,13 @@ UPLOAD_DIR=/var/www/html/sobatk3/uploads
 ## 6. Build & Operasional (PM2)
 ```bash
 # Build Frontend WASM
-cd /var/www/html/sobatk3/frontend && trunk build --release
+cd /home/dee/sites/sobatk3/frontend && trunk build --release
 
 # Build Backend Release
-cd /var/www/html/sobatk3 && cargo build --release -p backend
+cd /home/dee/sites/sobatk3 && cargo build --release -p backend
 
 # Jalankan / Restart di PM2
-pm2 start /var/www/html/sobatk3/target/release/backend --name sobatk3-api --cwd /var/www/html/sobatk3
+pm2 start /home/dee/sites/sobatk3/target/release/backend --name sobatk3-api --cwd /home/dee/sites/sobatk3
 pm2 save
 ```
 

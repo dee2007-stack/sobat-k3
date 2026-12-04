@@ -64,6 +64,26 @@ pub fn month_short_name(month: i32) -> &'static str {
     }
 }
 
+pub fn normalize_hiradc_score(v: Option<i32>) -> Option<i32> {
+    v.filter(|&x| (1..=5).contains(&x))
+}
+
+pub fn calculate_hiradc_tr(p: Option<i32>, s: Option<i32>) -> Option<i32> {
+    match (normalize_hiradc_score(p), normalize_hiradc_score(s)) {
+        (Some(pv), Some(sv)) => Some(pv * sv),
+        _ => None,
+    }
+}
+
+pub fn calculate_hiradc_level(tr: Option<i32>) -> &'static str {
+    match tr {
+        None => "",
+        Some(t) if t <= 4 => "Low",
+        Some(t) if t <= 12 => "Medium",
+        Some(_) => "High",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -79,5 +99,19 @@ mod tests {
         assert!((calculate_trir(0.0, 1.0, 1.0, 0.0, 200_000.0) - 2.0).abs() < 1e-6);
         assert_eq!(calculate_achievement_pct(6.0, 12.0), 50.0);
         assert_eq!(calculate_achievement_pct(5.0, 0.0), 0.0);
+    }
+
+    #[test]
+    fn test_hiradc_risk_calculation() {
+        assert_eq!(calculate_hiradc_tr(None, Some(3)), None);
+        assert_eq!(calculate_hiradc_tr(Some(0), Some(3)), None);
+        assert_eq!(calculate_hiradc_tr(Some(6), Some(3)), None);
+        assert_eq!(calculate_hiradc_tr(Some(1), Some(4)), Some(4));
+        assert_eq!(calculate_hiradc_level(Some(4)), "Low");
+        assert_eq!(calculate_hiradc_level(Some(5)), "Medium");
+        assert_eq!(calculate_hiradc_level(Some(12)), "Medium");
+        assert_eq!(calculate_hiradc_level(Some(15)), "High");
+        assert_eq!(calculate_hiradc_level(Some(25)), "High");
+        assert_eq!(calculate_hiradc_level(None), "");
     }
 }

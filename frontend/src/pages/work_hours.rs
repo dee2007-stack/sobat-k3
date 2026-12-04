@@ -92,7 +92,9 @@ pub fn WorkHoursPage() -> impl IntoView {
     view! {
         <div class="space-y-6">
             <div class="space-y-1">
-                <h1 class="text-xl md:text-2xl font-bold tracking-tight">"1. Jam Kerja Efektif & Safe Manhours 2027"</h1>
+                <h1 class="text-xl md:text-2xl font-bold tracking-tight">
+                    {move || format!("1. Jam Kerja Efektif & Safe Manhours {}", state.active_period.get().map(|p| p.year).unwrap_or(2026))}
+                </h1>
                 <p class="text-xs md:text-sm text-muted-foreground">
                     "Hari kerja efektif ASN (SKB 3 Menteri: 242 hari). Isi rata-rata pegawai hadir per hari untuk menghitung Jam Kerja Aman otomatis."
                 </p>
@@ -122,7 +124,7 @@ pub fn WorkHoursPage() -> impl IntoView {
                     </Card>
                     <Card class="bg-primary text-primary-foreground border-primary">
                         <CardContent class="space-y-1">
-                            <div class="text-xs text-emerald-100">"Safe Manhours Kumulatif"</div>
+                            <div class="text-xs text-zinc-300">"Safe Manhours Kumulatif"</div>
                             <div class="text-xl font-bold tabular-nums">{format!("{:.0} jam", wh.total_cumulative_hours)}</div>
                         </CardContent>
                     </Card>
@@ -138,7 +140,7 @@ pub fn WorkHoursPage() -> impl IntoView {
                             view! {
                                 <Card>
                                     <CardHeader class="flex flex-row items-center justify-between border-b bg-muted/20">
-                                        <CardTitle class="text-sm">{format!("{} 2027", month_short_name(m.month))}</CardTitle>
+                                        <CardTitle class="text-sm">{format!("{} {}", month_short_name(m.month), state.active_period.get().map(|p| p.year).unwrap_or(2026))}</CardTitle>
                                         <Show when=can_edit>
                                             <Button size=ButtonSize::Sm on_click=Callback::new(move |_| open_edit(m_clone.get_value()))>
                                                 <IconPencil class="w-3 h-3" />
@@ -164,19 +166,19 @@ pub fn WorkHoursPage() -> impl IntoView {
                         <table class="w-full text-xs border-collapse">
                             <thead>
                                 <tr class="bg-primary text-primary-foreground">
-                                    <th class="p-3 text-left border border-emerald-800">"Parameter Perhitungan"</th>
+                                    <th class="p-3 text-left border border-slate-600/70">"Parameter Perhitungan"</th>
                                     <For
                                         each=move || months_sv.get_value()
                                         key=|m| m.month
                                         children=move |m| {
                                             let m_clone = StoredValue::new(m.clone());
                                             view! {
-                                                <th class="p-2.5 text-center border border-emerald-800">
+                                                <th class="p-2.5 text-center border border-slate-600/70">
                                                     <div>{month_short_name(m.month)}</div>
                                                     <Show when=can_edit>
                                                         <button
                                                             type="button"
-                                                            class="mt-1 inline-flex items-center gap-1 text-[10px] underline text-emerald-100 hover:text-white cursor-pointer"
+                                                            class="mt-1 inline-flex items-center gap-1 text-[10px] underline text-zinc-300 hover:text-white cursor-pointer"
                                                             on:click=move |_| open_edit(m_clone.get_value())
                                                         >
                                                             <IconPencil class="w-2.5 h-2.5" />
@@ -187,7 +189,7 @@ pub fn WorkHoursPage() -> impl IntoView {
                                             }
                                         }
                                     />
-                                    <th class="p-3 text-center border border-emerald-800">"Total / Kumulatif"</th>
+                                    <th class="p-3 text-center border border-slate-600/70">"Total / Kumulatif"</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -201,7 +203,7 @@ pub fn WorkHoursPage() -> impl IntoView {
                                     <For each=move || months_sv.get_value() key=|m| m.month children=|m| view! { <td class="p-2.5 text-right tabular-nums border-l">{format!("{:.0}", m.standard_hours_per_day)}</td> } />
                                     <td class="p-2.5 text-right tabular-nums border-l">{format!("{:.1}", wh.avg_standard_hours)}</td>
                                 </tr>
-                                <tr class="border-b bg-emerald-50/50">
+                                <tr class="border-b bg-muted/50">
                                     <td class="p-3 font-semibold text-primary">"Rata-rata jumlah pegawai hadir per hari (orang)"</td>
                                     <For each=move || months_sv.get_value() key=|m| m.month children=|m| view! { <td class="p-2.5 text-right font-semibold text-primary tabular-nums border-l">{format!("{:.0}", m.avg_employees_present)}</td> } />
                                     <td class="p-2.5 text-right font-semibold tabular-nums border-l">{format!("{:.1}", wh.avg_employees_present)}</td>
@@ -226,7 +228,7 @@ pub fn WorkHoursPage() -> impl IntoView {
             <Dialog open=edit_open title="Edit Jam Kerja Bulanan">
                 <form on:submit=save_edit class="space-y-4">
                     <div class="text-sm font-semibold text-primary">
-                        {move || format!("Bulan: {} 2027", month_short_name(edit_month.get()))}
+                        {move || format!("Bulan: {} {}", month_short_name(edit_month.get()), state.active_period.get().map(|p| p.year).unwrap_or(2026))}
                     </div>
                     <div class="space-y-1.5">
                         <Label>"Hari Kerja Efektif ASN (hari)"</Label>

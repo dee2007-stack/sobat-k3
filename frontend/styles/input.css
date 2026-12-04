@@ -1,27 +1,50 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
-    --background: 140 20% 98%;
-    --foreground: 160 35% 10%;
+    --background: 210 20% 98%;
+    --foreground: 222 25% 14%;
     --card: 0 0% 100%;
-    --card-foreground: 160 35% 10%;
+    --card-foreground: 222 25% 14%;
     --popover: 0 0% 100%;
-    --popover-foreground: 160 35% 10%;
-    --primary: 152 69% 31%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 146 25% 94%;
-    --secondary-foreground: 158 40% 15%;
-    --muted: 146 18% 94%;
-    --muted-foreground: 155 12% 44%;
-    --accent: 148 48% 92%;
-    --accent-foreground: 152 69% 24%;
-    --destructive: 0 84.2% 55%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 148 16% 89%;
-    --input: 148 16% 84%;
-    --ring: 152 69% 31%;
-    --radius: 0.75rem;
+    --popover-foreground: 222 25% 14%;
+    --primary: 215 24% 27%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 214 20% 94%;
+    --secondary-foreground: 222 25% 18%;
+    --muted: 214 18% 94%;
+    --muted-foreground: 215 14% 46%;
+    --accent: 148 52% 93%;
+    --accent-foreground: 152 68% 24%;
+    --destructive: 0 78% 56%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 214 18% 89%;
+    --input: 214 18% 88%;
+    --ring: 152 60% 38%;
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    --background: 222 20% 13%;
+    --foreground: 210 20% 93%;
+    --card: 222 18% 17%;
+    --card-foreground: 210 20% 93%;
+    --popover: 222 18% 17%;
+    --popover-foreground: 210 20% 93%;
+    --primary: 215 24% 32%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 222 16% 23%;
+    --secondary-foreground: 210 20% 92%;
+    --muted: 222 16% 21%;
+    --muted-foreground: 215 15% 66%;
+    --accent: 152 38% 22%;
+    --accent-foreground: 150 65% 80%;
+    --destructive: 0 68% 48%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 220 15% 26%;
+    --input: 220 15% 28%;
+    --ring: 152 55% 45%;
   }
 
   * {
